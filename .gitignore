@@ -2,3 +2,7 @@ data/*.db
 data/*.db-journal
 node_modules/
 .env
+.vercel/
+
+.vercel
+.env*

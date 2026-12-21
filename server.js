@@ -302,11 +302,26 @@ async function saveStateToDb(userId, { operations, views, settings }) {
   }
 }
 
-const server = http.createServer(async (req, res) => {
+let dbReadyPromise = null;
+function ensureDbReady() {
+  if (!dbReadyPromise) {
+    dbReadyPromise = initDb().catch((err) => {
+      dbReadyPromise = null;
+      throw err;
+    });
+  }
+  return dbReadyPromise;
+}
+
+async function handleRequest(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   const pathname = url.pathname;
 
   try {
+    if (pathname.startsWith("/api/")) {
+      await ensureDbReady();
+    }
+
     // Health check
     if (pathname === "/api/health" && req.method === "GET") {
       const countRes = await db.execute("SELECT COUNT(*) AS cnt FROM operations");
@@ -472,20 +487,25 @@ const server = http.createServer(async (req, res) => {
     console.error("Server error:", err);
     return sendJson(res, 500, { ok: false, error: err.message });
   }
-});
+}
 
-initDb()
-  .then(() => {
-    server.listen(PORT, () => {
-      console.log(`Server running at http://localhost:${PORT}`);
-      console.log(
-        isTurso
-          ? `Database: Turso (${tursoUrl})`
-          : `Database: local SQLite (${LOCAL_DB_PATH})`
-      );
+module.exports = handleRequest;
+
+if (require.main === module) {
+  ensureDbReady()
+    .then(() => {
+      const server = http.createServer(handleRequest);
+      server.listen(PORT, () => {
+        console.log(`Server running at http://localhost:${PORT}`);
+        console.log(
+          isTurso
+            ? `Database: Turso (${tursoUrl})`
+            : `Database: local SQLite (${LOCAL_DB_PATH})`
+        );
+      });
+    })
+    .catch((err) => {
+      console.error("Failed to initialize database:", err);
+      process.exit(1);
     });
-  })
-  .catch((err) => {
-    console.error("Failed to initialize database:", err);
-    process.exit(1);
-  });
+}
