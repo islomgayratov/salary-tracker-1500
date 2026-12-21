@@ -241,6 +241,19 @@
     if (settings) {
       safeStorageSet(STORAGE_KEYS.settings, JSON.stringify(state.settings));
     }
+    if (window.location.protocol !== "file:") {
+      const payload = {};
+      if (operations) payload.operations = state.operations;
+      if (views) payload.views = state.views;
+      if (settings) payload.settings = state.settings;
+      if (Object.keys(payload).length > 0) {
+        fetch("/api/state", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }).catch(() => {});
+      }
+    }
     lastSavedAt = new Date();
     updateFooterMeta();
   }
@@ -2563,11 +2576,65 @@
   // =========================================================================
   // Запуск
   // =========================================================================
+  async function initAuthAndSync() {
+    if (window.location.protocol === "file:") {
+      loadInitialState();
+      renderDesktopForm();
+      bindGlobalEvents();
+      setupScrollspy();
+      render();
+      return;
+    }
+
+    try {
+      const authRes = await fetch("/api/auth/me");
+      if (authRes.status === 401) {
+        window.location.replace("auth.html");
+        return;
+      }
+      if (authRes.ok) {
+        const authData = await authRes.json();
+        const userChip = document.getElementById("user-chip");
+        const userNameEl = document.getElementById("user-name");
+        const logoutBtn = document.getElementById("logout-btn");
+        if (userChip && userNameEl && authData.user) {
+          userNameEl.textContent = authData.user.name;
+          userChip.hidden = false;
+        }
+        if (logoutBtn) {
+          logoutBtn.addEventListener("click", async () => {
+            await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+            window.location.replace("auth.html");
+          });
+        }
+      }
+
+      loadInitialState();
+      renderDesktopForm();
+      bindGlobalEvents();
+      setupScrollspy();
+
+      const stateRes = await fetch("/api/state");
+      if (stateRes.ok) {
+        const data = await stateRes.json();
+        state.operations = Array.isArray(data.operations) ? data.operations : [];
+        state.views = Array.isArray(data.views) ? data.views : [];
+        if (data.settings && typeof data.settings === "object") {
+          state.settings = { ...state.settings, ...data.settings };
+          applyTheme(state.settings.theme);
+        }
+      }
+      render();
+    } catch {
+      loadInitialState();
+      renderDesktopForm();
+      bindGlobalEvents();
+      setupScrollspy();
+      render();
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
-    loadInitialState();
-    renderDesktopForm();
-    bindGlobalEvents();
-    setupScrollspy();
-    render();
+    initAuthAndSync();
   });
 })();

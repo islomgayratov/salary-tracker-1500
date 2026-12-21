@@ -2015,3 +2015,22 @@ body {
 [data-theme="light"] .cat-icon {
   border-radius: 50%;
 }
+
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-0);
+}
+
+.user-chip-logout {
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 7px;
+}
